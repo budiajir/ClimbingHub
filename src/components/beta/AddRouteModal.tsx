@@ -167,13 +167,9 @@ export default function AddRouteModal({
       : currentSector?.image || currentRegion?.image || 'https://images.unsplash.com/photo-1522163182402-834f871fd851?w=1200&q=80'
 
   // Topo Markers plotted on the photo
-  const [markers, setMarkers] = useState<TopoMarker[]>([
-    { id: 'm-start', type: 'S', x: 45, y: 88, label: 'S' },
-    { id: 'm-bolt-1', type: 'B', x: 48, y: 55, label: 'B' },
-    { id: 'm-top', type: 'T', x: 52, y: 18, label: 'T' },
-  ])
+  const [markers, setMarkers] = useState<TopoMarker[]>([])
 
-  const [activeMarkerTool, setActiveMarkerTool] = useState<'S' | 'B' | 'T'>('B')
+  const [activeMarkerTool, setActiveMarkerTool] = useState<'S' | 'B' | 'T' | 'H' | 'Z'>('S')
 
   const [isSuccess, setIsSuccess] = useState(false)
 
@@ -237,24 +233,50 @@ export default function AddRouteModal({
     const y = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10
 
     // Choose marker type based on active tool or auto-detection
-    let newType: 'S' | 'B' | 'T' = activeMarkerTool
+    let newType: 'S' | 'B' | 'T' | 'H' | 'Z' = activeMarkerTool
     if (markers.length === 0) newType = 'S'
 
     const existingPitches = markers.filter(m => m.type === 'P' || (discipline === 'multipitch' && m.type !== 'S' && m.type !== 'T')).length
     const pitchLabel = `P${existingPitches + 1}`
 
+    // For bouldering, map 'B' to 'H' (Hand Hold)
+    const resolvedType =
+      discipline === 'multipitch' && (newType === 'B' || newType === 'H')
+        ? 'P'
+        : discipline === 'bouldering' && newType === 'B'
+        ? 'H'
+        : newType
+
+    const holdCount = markers.filter(m => m.type === 'H' || m.type === 'B').length
+    const cruxCount = markers.filter(m => m.type === 'Z').length
+
+    const label =
+      newType === 'S'
+        ? 'S'
+        : newType === 'T'
+        ? 'T'
+        : newType === 'Z'
+        ? `Z${cruxCount + 1}`
+        : discipline === 'multipitch'
+        ? pitchLabel
+        : discipline === 'bouldering'
+        ? `H${holdCount + 1}`
+        : `B${holdCount + 1}`
+
     const newMarker: TopoMarker = {
       id: `m-${Date.now()}`,
-      type: discipline === 'multipitch' && newType === 'B' ? 'P' : newType,
+      type: resolvedType as TopoMarker['type'],
       x,
       y,
-      label: newType === 'S' ? 'S' : newType === 'T' ? 'T' : discipline === 'multipitch' ? pitchLabel : 'B',
+      label,
     }
 
     setMarkers(prev => [...prev, newMarker])
 
-    // Auto-advance tool: if user placed S, switch to B; if user placed B, can keep B
-    if (newType === 'S') setActiveMarkerTool('B')
+    // Auto-advance tool: if user placed S, switch to appropriate next tool
+    if (newType === 'S') {
+      setActiveMarkerTool(discipline === 'bouldering' ? 'H' : 'B')
+    }
   }
 
   const handleUndoMarker = () => {
@@ -274,6 +296,13 @@ export default function AddRouteModal({
         { id: 's3', type: 'P', x: 50, y: 46, label: 'P2' },
         { id: 's4', type: 'P', x: 53, y: 28, label: 'P3' },
         { id: 's5', type: 'T', x: 50, y: 12, label: 'T' },
+      ])
+    } else if (discipline === 'bouldering') {
+      setMarkers([
+        { id: 's1', type: 'S', x: 38, y: 88, label: 'S' },
+        { id: 's2', type: 'H', x: 42, y: 68, label: 'H1' },
+        { id: 's3', type: 'Z', x: 48, y: 45, label: 'Z1' },
+        { id: 's4', type: 'T', x: 50, y: 15, label: 'T' },
       ])
     } else {
       setMarkers([
@@ -1256,7 +1285,7 @@ export default function AddRouteModal({
 
                 {/* CANVAS PLOTTING TOOLBAR */}
                 <div className="flex items-center justify-between flex-wrap gap-2 bg-granite/70 p-2.5 rounded-2xl border border-white/5">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[10px] text-slate-ash uppercase font-light mr-1">
                       Point Mode:
                     </span>
@@ -1271,24 +1300,53 @@ export default function AddRouteModal({
                     >
                       <span className="w-2 h-2 rounded-full bg-lime" /> Start (S)
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveMarkerTool('B')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all flex items-center gap-1 ${
-                        activeMarkerTool === 'B'
-                          ? discipline === 'multipitch'
-                            ? 'bg-project text-white border-project shadow-[0_0_12px_rgba(255,107,0,0.6)]'
-                            : 'bg-cyan-climb text-granite border-cyan-climb'
-                          : 'bg-crag text-slate-ash border-white/5 hover:text-chalk'
-                      }`}
-                    >
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          discipline === 'multipitch' ? 'bg-project' : 'bg-cyan-climb'
+
+                    {discipline === 'bouldering' ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setActiveMarkerTool('H')}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all flex items-center gap-1 ${
+                            activeMarkerTool === 'H'
+                              ? 'bg-cyan-climb text-granite border-cyan-climb'
+                              : 'bg-crag text-slate-ash border-white/5 hover:text-chalk'
+                          }`}
+                        >
+                          <span className="w-2 h-2 rounded-full bg-cyan-climb" /> Hold (H)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveMarkerTool('Z')}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all flex items-center gap-1 ${
+                            activeMarkerTool === 'Z'
+                              ? 'bg-[#FE7733] text-white border-[#FE7733]'
+                              : 'bg-crag text-slate-ash border-white/5 hover:text-chalk'
+                          }`}
+                        >
+                          <span className="w-2 h-2 rounded-full bg-[#FE7733]" /> Crux (Z)
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveMarkerTool('B')}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all flex items-center gap-1 ${
+                          activeMarkerTool === 'B'
+                            ? discipline === 'multipitch'
+                              ? 'bg-project text-white border-project shadow-[0_0_12px_rgba(255,107,0,0.6)]'
+                              : 'bg-cyan-climb text-granite border-cyan-climb'
+                            : 'bg-crag text-slate-ash border-white/5 hover:text-chalk'
                         }`}
-                      />
-                      {discipline === 'multipitch' ? 'Pitch Station (P1, P2...)' : 'Bolt (B)'}
-                    </button>
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            discipline === 'multipitch' ? 'bg-project' : 'bg-cyan-climb'
+                          }`}
+                        />
+                        {discipline === 'multipitch' ? 'Pitch Station (P1, P2...)' : 'Bolt (B)'}
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => setActiveMarkerTool('T')}
@@ -1298,7 +1356,7 @@ export default function AddRouteModal({
                           : 'bg-crag text-slate-ash border-white/5 hover:text-chalk'
                       }`}
                     >
-                      <span className="w-2 h-2 rounded-full bg-redpoint" /> Top (T)
+                      <span className="w-2 h-2 rounded-full bg-redpoint" /> {discipline === 'bouldering' ? 'Top Out (T)' : 'Top (T)'}
                     </button>
                   </div>
 
@@ -1424,6 +1482,8 @@ export default function AddRouteModal({
                               ? 'w-6 h-6 text-[10px] bg-lime text-granite shadow-[0_0_10px_#CCFF00]'
                               : m.type === 'T'
                               ? 'w-6 h-6 text-[10px] bg-redpoint text-white shadow-[0_0_10px_#EF4444]'
+                              : m.type === 'Z'
+                              ? 'w-6 h-6 text-[10px] bg-[#FE7733] text-white shadow-[0_0_10px_#FE7733]'
                               : 'w-6 h-6 text-[10px] bg-cyan-climb text-granite shadow-[0_0_10px_#06B6D4]'
                           }`}
                         >
@@ -1441,7 +1501,11 @@ export default function AddRouteModal({
                         {activeMarkerTool === 'S'
                           ? 'Start Point'
                           : activeMarkerTool === 'T'
-                          ? 'Top Out'
+                          ? discipline === 'bouldering' ? 'Top Out' : 'Top'
+                          : activeMarkerTool === 'Z'
+                          ? 'Crux / Zone'
+                          : activeMarkerTool === 'H'
+                          ? 'Hand Hold'
                           : discipline === 'multipitch'
                           ? 'Belay Station'
                           : 'Bolt'}

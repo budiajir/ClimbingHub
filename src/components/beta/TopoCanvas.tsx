@@ -324,16 +324,46 @@ export default function TopoCanvas({
     }
   }
 
-  const heightDisplay = problem.height || problem.pitchLength || problem.totalHeight || (category === 'boulder' ? '4.2m' : '22m')
-  const holdsCountDisplay = problem.holdsCount || (problem.markers && problem.markers.length > 0 ? problem.markers.length * 3 : 14)
+  const heightDisplay = problem.height || problem.pitchLength || problem.totalHeight || (category === 'boulder' ? '4.0m' : '22m')
+
+  const isBoulder = category === 'boulder' || problem.discipline === 'bouldering'
+
+  const holdsCountDisplay =
+    problem.holdsCount !== undefined
+      ? problem.holdsCount
+      : problem.markers && problem.markers.length > 0
+      ? problem.markers.length
+      : undefined
+
   const holdDetailsDisplay =
     problem.holdDetails ||
-    (category === 'boulder'
-      ? 'Dual crimp sit start, balance footwork to undercling crux, jug top-out'
-      : 'Positive crimp sequence leading to rest pocket, crimpy headwall to ring anchor')
+    (() => {
+      if (problem.markers && problem.markers.length > 0) {
+        const startCount = problem.markers.filter((m) => m.type === 'S').length
+        const topCount = problem.markers.filter((m) => m.type === 'T').length
+        const cruxCount = problem.markers.filter((m) => m.type === 'Z').length
+        const handCount = problem.markers.filter((m) => m.type === 'H' || m.type === 'B').length
+        const parts: string[] = []
+        if (startCount > 0) parts.push(`${startCount} Start hold`)
+        if (handCount > 0) parts.push(`${handCount} ${isBoulder ? 'Hand hold' : 'Protection point'}`)
+        if (cruxCount > 0) parts.push(`${cruxCount} Crux hold`)
+        if (topCount > 0) parts.push(`${topCount} Top-out finish`)
+        if (parts.length > 0) return parts.join(', ')
+      }
+      return isBoulder
+        ? 'Jalur boulder alami dengan susunan pegangan yang dipetakan pada topo.'
+        : 'Jalur panjat dengan titik pengaman dan pegangan alami menuju anchor.'
+    })()
 
   const isLeadOrTrad = category === 'lead' || category === 'trad' || problem.discipline === 'sport' || problem.discipline === 'multipitch'
-  const anchorCountDisplay = problem.anchorCount || problem.boltCount || (isLeadOrTrad ? 9 : undefined)
+  const anchorCountDisplay =
+    problem.anchorCount ||
+    problem.boltCount ||
+    (problem.markers && problem.markers.length > 0
+      ? problem.markers.filter((m) => m.type === 'B' || m.type === 'H').length || (isLeadOrTrad ? 9 : undefined)
+      : isLeadOrTrad
+      ? 9
+      : undefined)
   const anchorTypeDisplay = problem.anchorType || (isLeadOrTrad ? 'Double Ring Stainless Chain Anchor' : 'N/A (Bouldering Crashpad landing)')
   const totalVotes = (problem.gradeVotes || []).reduce((acc, v) => acc + v.votes, 0)
 
@@ -1062,35 +1092,118 @@ export default function TopoCanvas({
       </div>
 
       {/* ============================================================ */}
-      {/* 3. QUICK SPECS STRIP (7. HEIGHT, 8. HOLDS, 9. ANCHOR)        */}
+      {/* 3. QUICK SPECS STRIP — Tailored per discipline               */}
       {/* ============================================================ */}
       <div className="mx-4 md:mx-0 grid grid-cols-3 gap-2.5 text-center">
-        <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
-          <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
-            Route Height
-          </div>
-          <div className={`text-base font-bold font-mono mt-1 ${isSandstone ? 'text-[#1a1815]' : 'text-chalk'}`}>
-            {heightDisplay}
-          </div>
-        </div>
-
-        <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
-          <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
-            Holds & Grip
-          </div>
-          <div className={`text-base font-bold font-mono mt-1 ${isSandstone ? 'text-[#1a1815]' : 'text-cyan-400'}`}>
-            ~{holdsCountDisplay} Holds
-          </div>
-        </div>
-
-        <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
-          <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
-            Anchor / Protection
-          </div>
-          <div className={`text-base font-bold font-mono mt-1 truncate ${isSandstone ? 'text-[#1a1815]' : 'text-lime'}`}>
-            {isLeadOrTrad ? `${anchorCountDisplay} Bolts` : 'Crashpad'}
-          </div>
-        </div>
+        {isBoulder ? (
+          <>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Boulder Height
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 ${isSandstone ? 'text-[#1a1815]' : 'text-chalk'}`}>
+                {heightDisplay}
+              </div>
+            </div>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Total Holds
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 ${isSandstone ? 'text-[#1a1815]' : 'text-cyan-400'}`}>
+                {holdsCountDisplay !== undefined ? `${holdsCountDisplay} Holds` : 'Belum diisi'}
+              </div>
+            </div>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Protection
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 truncate ${isSandstone ? 'text-[#1a1815]' : 'text-lime'}`}>
+                {problem.padRecommendation || 'Crashpad'}
+              </div>
+            </div>
+          </>
+        ) : isSport ? (
+          <>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Wall Height
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 ${isSandstone ? 'text-[#1a1815]' : 'text-chalk'}`}>
+                {problem.pitchLength || heightDisplay}
+              </div>
+            </div>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Bolts Count
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 ${isSandstone ? 'text-[#1a1815]' : 'text-cyan-400'}`}>
+                {anchorCountDisplay || 8} Bolts
+              </div>
+            </div>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Top Anchor
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 truncate ${isSandstone ? 'text-[#1a1815]' : 'text-lime'}`}>
+                {problem.anchorType || 'Double Ring'}
+              </div>
+            </div>
+          </>
+        ) : isMultiPitch ? (
+          <>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Total Height
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 ${isSandstone ? 'text-[#1a1815]' : 'text-chalk'}`}>
+                {problem.totalHeight || heightDisplay}
+              </div>
+            </div>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Pitches
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 ${isSandstone ? 'text-[#1a1815]' : 'text-cyan-400'}`}>
+                {problem.totalPitches || problem.pitchBreakdown?.length || 3} Pitches
+              </div>
+            </div>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Descent
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 truncate ${isSandstone ? 'text-[#1a1815]' : 'text-lime'}`}>
+                {problem.descentInfo ? 'Rappel / Walk-off' : 'Double Rope'}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Route Height
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 ${isSandstone ? 'text-[#1a1815]' : 'text-chalk'}`}>
+                {heightDisplay}
+              </div>
+            </div>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Protection
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 ${isSandstone ? 'text-[#1a1815]' : 'text-cyan-400'}`}>
+                Cam Rack
+              </div>
+            </div>
+            <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white/60 border-[#1a1815]/15 shadow-sm' : 'bg-crag/50 border-white/5'}`}>
+              <div className={`text-[10px] uppercase font-bold tracking-wider ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                Anchor
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 truncate ${isSandstone ? 'text-[#1a1815]' : 'text-lime'}`}>
+                Gear Anchor
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* ============================================================ */}
@@ -1128,22 +1241,61 @@ export default function TopoCanvas({
         }`}>
           <div className="flex items-center gap-1.5 mb-1.5 text-xs font-bold uppercase tracking-wider">
             <Hand size={14} className={isSandstone ? 'text-[#1a1815]' : 'text-cyan-400'} />
-            <span>Grip Characteristics & Start Position</span>
+            <span>{isBoulder ? 'Holds & Grip Details' : isSport ? 'Wall Character & Grip' : isMultiPitch ? 'Route Character' : 'Crack & Protection'}</span>
           </div>
           <p className={`text-xs leading-relaxed mb-2.5 ${isSandstone ? 'text-[#1a1815]/80' : 'text-slate-ash'}`}>
             {holdDetailsDisplay}
           </p>
           <div className="flex items-center gap-2 text-[11px] font-mono flex-wrap">
-            <span className={`px-2 py-0.5 rounded ${
-              isSandstone ? 'bg-white text-[#1a1815] border border-[#1a1815]/15' : 'bg-crag text-chalk'
-            }`}>
-              Total Holds: ~{holdsCountDisplay} Holds
-            </span>
-            <span className={`px-2 py-0.5 rounded ${
-              isSandstone ? 'bg-white text-[#1a1815] border border-[#1a1815]/15' : 'bg-crag text-chalk'
-            }`}>
-              Start: {problem.startType || (category === 'boulder' ? 'Sit Start (SS)' : 'Ground Stand')}
-            </span>
+            {isBoulder && (
+              <>
+                <span className={`px-2 py-0.5 rounded ${
+                  isSandstone ? 'bg-white text-[#1a1815] border border-[#1a1815]/15' : 'bg-crag text-chalk'
+                }`}>
+                  Total Holds: {holdsCountDisplay !== undefined ? `${holdsCountDisplay} Holds` : 'Belum diisi'}
+                </span>
+                <span className={`px-2 py-0.5 rounded ${
+                  isSandstone ? 'bg-white text-[#1a1815] border border-[#1a1815]/15' : 'bg-crag text-chalk'
+                }`}>
+                  Start: {problem.startType || 'Sit Start (SS)'}
+                </span>
+              </>
+            )}
+            {isSport && (
+              <>
+                <span className={`px-2 py-0.5 rounded ${
+                  isSandstone ? 'bg-white text-[#1a1815] border border-[#1a1815]/15' : 'bg-crag text-chalk'
+                }`}>
+                  Pitch Length: {problem.pitchLength || heightDisplay}
+                </span>
+                <span className={`px-2 py-0.5 rounded ${
+                  isSandstone ? 'bg-white text-[#1a1815] border border-[#1a1815]/15' : 'bg-crag text-chalk'
+                }`}>
+                  Bolts: {anchorCountDisplay || 8}
+                </span>
+              </>
+            )}
+            {isMultiPitch && (
+              <>
+                <span className={`px-2 py-0.5 rounded ${
+                  isSandstone ? 'bg-white text-[#1a1815] border border-[#1a1815]/15' : 'bg-crag text-chalk'
+                }`}>
+                  Pitches: {problem.totalPitches || problem.pitchBreakdown?.length || 3}
+                </span>
+                <span className={`px-2 py-0.5 rounded ${
+                  isSandstone ? 'bg-white text-[#1a1815] border border-[#1a1815]/15' : 'bg-crag text-chalk'
+                }`}>
+                  Total Height: {problem.totalHeight || heightDisplay}
+                </span>
+              </>
+            )}
+            {!isBoulder && !isSport && !isMultiPitch && (
+              <span className={`px-2 py-0.5 rounded ${
+                isSandstone ? 'bg-white text-[#1a1815] border border-[#1a1815]/15' : 'bg-crag text-chalk'
+              }`}>
+                Rack Required
+              </span>
+            )}
           </div>
         </div>
 

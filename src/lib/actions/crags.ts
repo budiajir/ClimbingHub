@@ -34,6 +34,7 @@ function mapRouteRow(row: typeof routes.$inferSelect): Problem {
     ascentCount: Number(row.ascentCount || 0),
     gradeVotes: Array.isArray(row.gradeVotes) ? row.gradeVotes : [],
     markers: parsedMarkers,
+    holdsCount: parsedMarkers.length > 0 ? parsedMarkers.length : undefined,
     pitchLength: row.pitchLength || undefined,
     boltCount: row.boltCount ?? undefined,
     anchorType: row.anchorType || undefined,
