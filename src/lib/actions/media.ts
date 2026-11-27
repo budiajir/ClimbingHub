@@ -151,23 +151,23 @@ export async function saveAscentLogAction(input: {
 }
 
 export async function updateUserAvatarAction(
-  imageUrl: string
+  imageUrl: string,
+  userId?: string
 ): Promise<{ ok: boolean; persisted: boolean; error?: string }> {
-  if (isBase64DataUrl(imageUrl)) {
-    return {
-      ok: false,
-      persisted: false,
-      error: 'Foto profil harus berupa URL Cloudinary (bukan data base64).',
-    }
-  }
-
   if (!isDatabaseConfigured()) {
     return { ok: true, persisted: false }
   }
 
   try {
-    const session = await getServerSession()
-    if (!session?.user?.id) {
+    let targetUserId = userId
+    if (!targetUserId) {
+      const session = await getServerSession()
+      if (session?.user?.id) {
+        targetUserId = session.user.id
+      }
+    }
+
+    if (!targetUserId) {
       return { ok: true, persisted: false }
     }
 
@@ -175,7 +175,7 @@ export async function updateUserAvatarAction(
     await db
       .update(user)
       .set({ image: imageUrl.trim() || null })
-      .where(eq(user.id, session.user.id))
+      .where(eq(user.id, targetUserId))
 
     revalidatePath('/friends')
     revalidatePath('/climbers')

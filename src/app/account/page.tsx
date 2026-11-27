@@ -69,9 +69,13 @@ import {
   DEFAULT_USER_AVATAR,
   type PersonalFeedPost,
 } from '@/lib/social-store'
-import { uploadMediaToCloudinary } from '@/lib/upload-client'
+import { uploadMediaToCloudinary, compressImageClient } from '@/lib/upload-client'
 import ImageUploadField from '@/components/common/ImageUploadField'
-import { updateCurrentUserProfileAction, getUserProfileByIdAction } from '@/lib/actions/auth-helper'
+import {
+  updateCurrentUserProfileAction,
+  getUserProfileByIdAction,
+  updateUserAvatarAction,
+} from '@/lib/actions/auth-helper'
 import { Loader2 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import Pictogram from '@/components/common/Pictogram'
@@ -82,7 +86,7 @@ function PersonalAccountContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const targetUserId = searchParams.get('user')
-  const { user, role, openAuthModal, logout, refreshSession } = useAuth()
+  const { user, role, openAuthModal, logout, refreshSession, updateUserAvatar } = useAuth()
   const { isSandstone } = useTheme()
 
   const handleLogout = async () => {
@@ -134,7 +138,14 @@ function PersonalAccountContent() {
         if (user.handle) setUsername(user.handle)
         if (user.hometown) setHomeBase(user.hometown)
         if (user.countryOfOrigin) setCountryOfOrigin(user.countryOfOrigin)
-        if (user.avatar) setCustomAvatar(user.avatar)
+        if (user.avatar) {
+          if (!user.avatar.includes('photo-1535713875002-d1d0cf377fde')) {
+            setCustomAvatar(user.avatar)
+          } else {
+            const local = getUserCustomAvatar()
+            setCustomAvatar(local || user.avatar)
+          }
+        }
       } else {
         try {
           const cached = localStorage.getItem('climbhub_active_user')
@@ -145,7 +156,14 @@ function PersonalAccountContent() {
               if (parsed.user.handle) setUsername(parsed.user.handle)
               if (parsed.user.hometown) setHomeBase(parsed.user.hometown)
               if (parsed.user.countryOfOrigin) setCountryOfOrigin(parsed.user.countryOfOrigin)
-              if (parsed.user.avatar) setCustomAvatar(parsed.user.avatar)
+              if (parsed.user.avatar) {
+                if (!parsed.user.avatar.includes('photo-1535713875002-d1d0cf377fde')) {
+                  setCustomAvatar(parsed.user.avatar)
+                } else {
+                  const local = getUserCustomAvatar()
+                  setCustomAvatar(local || parsed.user.avatar)
+                }
+              }
             }
           }
         } catch {}
@@ -209,29 +227,50 @@ function PersonalAccountContent() {
   const avatarInputRef = React.useRef<HTMLInputElement>(null)
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+    const rawFile = e.target.files?.[0]
+    if (!rawFile) return
 
-    if (!file.type.startsWith('image/')) {
+    if (!rawFile.type.startsWith('image/')) {
       alert('Pilih file gambar untuk foto profil.')
       return
     }
 
     setIsUploadingAvatar(true)
     try {
-      const uploaded = await uploadMediaToCloudinary(file, 'jalur/avatars')
-      saveUserCustomAvatar(uploaded.secureUrl)
-      setCustomAvatar(uploaded.secureUrl)
-    } catch (err) {
-      console.warn('Avatar upload fallback:', err)
-      const reader = new FileReader()
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          saveUserCustomAvatar(reader.result)
-          setCustomAvatar(reader.result)
+      // 1. Client-side compression to max 600px square, high quality jpeg (~25KB)
+      const { file: compressedFile, dataUrl } = await compressImageClient(rawFile, 600, 0.82)
+      let finalAvatarUrl = dataUrl
+
+      // 2. Try upload to Cloudinary
+      try {
+        const uploaded = await uploadMediaToCloudinary(compressedFile, 'jalur/avatars')
+        if (uploaded?.secureUrl) {
+          finalAvatarUrl = uploaded.secureUrl
         }
+      } catch (cloudErr) {
+        console.warn('Cloudinary upload warning, using compressed image fallback:', cloudErr)
       }
-      reader.readAsDataURL(file)
+
+      if (!finalAvatarUrl) {
+        throw new Error('Gagal memproses gambar foto profil.')
+      }
+
+      // 3. Update component state & localStorage
+      setCustomAvatar(finalAvatarUrl)
+      saveUserCustomAvatar(finalAvatarUrl)
+      updateUserAvatar(finalAvatarUrl)
+
+      // 4. Persist to Neon Postgres DB
+      await updateUserAvatarAction({
+        userId: user?.id,
+        imageUrl: finalAvatarUrl,
+      })
+
+      setProfileSuccessMsg('Foto profil berhasil diperbarui!')
+      setTimeout(() => setProfileSuccessMsg(null), 4000)
+    } catch (err) {
+      console.error('Avatar upload error:', err)
+      alert(err instanceof Error ? err.message : 'Gagal mengubah foto profil. Coba gunakan gambar lain.')
     } finally {
       setIsUploadingAvatar(false)
       if (avatarInputRef.current) avatarInputRef.current.value = ''
@@ -255,6 +294,7 @@ function PersonalAccountContent() {
         handle: username,
         hometown: homeBase,
         countryOfOrigin,
+        imageUrl: customAvatar || undefined,
       })
 
       if (res.success) {
@@ -2024,6 +2064,29 @@ function PersonalAccountContent() {
                 onSubmit={handleSaveProfile}
                 className="space-y-3.5 text-xs text-white"
               >
+                {/* Foto Profil (Avatar) Section */}
+                <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-white/5 border border-white/10">
+                  <div className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-[#FF6B00] shrink-0 bg-black/40">
+                    <img src={avatarUrl} alt={climberName} className="w-full h-full object-cover" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-xs text-white">Foto Profil</p>
+                    <p className="text-[10px] text-white/60">Pilih foto dari galeri HP atau laptop</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={isUploadingAvatar}
+                    className="px-3 py-1.5 rounded-xl bg-[#FF6B00] text-white font-bold text-xs hover:bg-[#E5601F] transition-all flex items-center gap-1.5 shrink-0 disabled:opacity-60 cursor-pointer"
+                  >
+                    {isUploadingAvatar ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <Camera size={13} />
+                    )}
+                    <span>{isUploadingAvatar ? 'Mengunggah...' : 'Ubah Foto'}</span>
+                  </button>
+                </div>
                 <div>
                   <label className="text-white/80 block mb-1 font-medium">Nama Lengkap (Full Name)</label>
                   <input

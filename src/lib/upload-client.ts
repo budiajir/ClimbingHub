@@ -92,3 +92,82 @@ export async function canvasToJpegFile(
 
   return new File([blob], filename, { type: 'image/jpeg' })
 }
+
+/**
+ * Compresses and resizes an image on the client side using an HTML5 Canvas.
+ * Produces a high-quality, lightweight JPEG (typically 20KB - 80KB) to ensure
+ * instantaneous upload, zero timeout, and no Vercel payload limit (4.5MB) issues.
+ */
+export async function compressImageClient(
+  file: File,
+  maxDimension = 800,
+  quality = 0.82
+): Promise<{ file: File; dataUrl: string }> {
+  if (typeof window === 'undefined') {
+    return { file, dataUrl: '' }
+  }
+
+  // If not a standard raster image (e.g. gif, svg, video), return as is
+  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.type === 'image/svg+xml') {
+    return { file, dataUrl: '' }
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image()
+    const objectUrl = URL.createObjectURL(file)
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl)
+      let { width, height } = img
+
+      if (width > maxDimension || height > maxDimension) {
+        if (width > height) {
+          height = Math.round((height * maxDimension) / width)
+          width = maxDimension
+        } else {
+          width = Math.round((width * maxDimension) / height)
+          height = maxDimension
+        }
+      }
+
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(width, 1)
+      canvas.height = Math.max(height, 1)
+      const ctx = canvas.getContext('2d')
+
+      if (!ctx) {
+        resolve({ file, dataUrl: '' })
+        return
+      }
+
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+
+      const dataUrl = canvas.toDataURL('image/jpeg', quality)
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve({ file, dataUrl })
+            return
+          }
+          const compressedFile = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), {
+            type: 'image/jpeg',
+            lastModified: Date.now(),
+          })
+          resolve({ file: compressedFile, dataUrl })
+        },
+        'image/jpeg',
+        quality
+      )
+    }
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      resolve({ file, dataUrl: '' })
+    }
+
+    img.src = objectUrl
+  })
+}

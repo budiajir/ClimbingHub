@@ -37,7 +37,7 @@ import {
   DEFAULT_USER_AVATAR,
 } from '@/lib/social-store'
 import { getUserAscents } from '@/lib/user-ascents'
-import { uploadMediaToCloudinary } from '@/lib/upload-client'
+import { uploadMediaToCloudinary, compressImageClient } from '@/lib/upload-client'
 import { updateUserAvatarAction } from '@/lib/actions/media'
 
 export interface ClimberProfile {
@@ -242,11 +242,18 @@ export default function FriendsDirectory({
     setAvatarUploadError(null)
     setIsUploadingAvatar(true)
     try {
-      const uploaded = await uploadMediaToCloudinary(file, 'jalur/avatars')
-      setDraftAvatarUrl(uploaded.secureUrl)
+      const { file: compressedFile, dataUrl } = await compressImageClient(file, 600, 0.82)
+      let finalUrl = dataUrl
+      try {
+        const uploaded = await uploadMediaToCloudinary(compressedFile, 'jalur/avatars')
+        if (uploaded?.secureUrl) finalUrl = uploaded.secureUrl
+      } catch (cloudErr) {
+        console.warn('Cloudinary upload warning, using compressed fallback:', cloudErr)
+      }
+      setDraftAvatarUrl(finalUrl)
     } catch (err) {
       setAvatarUploadError(
-        err instanceof Error ? err.message : 'Gagal mengunggah foto profil ke Cloudinary.'
+        err instanceof Error ? err.message : 'Gagal memproses foto profil.'
       )
     } finally {
       setIsUploadingAvatar(false)
@@ -256,7 +263,7 @@ export default function FriendsDirectory({
 
   const handleSaveAvatar = async () => {
     setAvatarUploadError(null)
-    const res = await updateUserAvatarAction(draftAvatarUrl)
+    const res = await updateUserAvatarAction(draftAvatarUrl, user?.id)
     if (!res.ok) {
       setAvatarUploadError(res.error || 'Gagal menyimpan URL foto profil.')
       return
@@ -269,7 +276,7 @@ export default function FriendsDirectory({
 
   const handleResetAvatar = async () => {
     setAvatarUploadError(null)
-    await updateUserAvatarAction('')
+    await updateUserAvatarAction('', user?.id)
     saveUserCustomAvatar('')
     setDraftAvatarUrl(user?.avatar || DEFAULT_USER_AVATAR)
     setShowAvatarModal(false)

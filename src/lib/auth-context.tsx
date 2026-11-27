@@ -15,6 +15,7 @@ interface AuthContextType {
   authModalReason: string
   setRole: (role: UserRole) => void
   setAuthenticatedUser: (rawUser: any) => void
+  updateUserAvatar: (newAvatarUrl: string) => void
   loginAsGuest: () => void
   loginAsRegistered: (customUser?: Partial<ClimberUser>) => void
   loginAsGymAdmin: (customGym?: Partial<GymTenant>) => void
@@ -103,6 +104,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         JSON.stringify({ user: mappedUser, role: sessionRole, timestamp: Date.now() })
       )
     } catch {}
+  }, [])
+
+  const updateUserAvatar = useCallback((newAvatarUrl: string) => {
+    const cleaned = newAvatarUrl.trim()
+    if (!cleaned) return
+
+    setUser((prev) => {
+      if (!prev) return prev
+      const updated = { ...prev, avatar: cleaned }
+      try {
+        const cached = localStorage.getItem('climbhub_active_user')
+        if (cached) {
+          const parsed = JSON.parse(cached)
+          localStorage.setItem(
+            'climbhub_active_user',
+            JSON.stringify({ ...parsed, user: updated, timestamp: Date.now() })
+          )
+        }
+      } catch {}
+      return updated
+    })
   }, [])
 
   // Sync authenticated Better Auth session
@@ -312,6 +334,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authModalReason,
         setRole,
         setAuthenticatedUser,
+        updateUserAvatar,
         loginAsGuest,
         loginAsRegistered,
         loginAsGymAdmin,

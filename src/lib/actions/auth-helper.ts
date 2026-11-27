@@ -13,6 +13,7 @@ export async function updateCurrentUserProfileAction(data: {
   role?: string
   hometown?: string
   countryOfOrigin?: string
+  imageUrl?: string
 }): Promise<{ success: boolean; error?: string }> {
   const connectionString = process.env.DATABASE_URL?.trim()
   if (!connectionString) {
@@ -41,20 +42,77 @@ export async function updateCurrentUserProfileAction(data: {
       normalizedHandle = '@' + normalizedHandle
     }
 
+    if (data.imageUrl !== undefined) {
+      await sql`
+        UPDATE "user"
+        SET
+          name = ${data.name.trim()},
+          handle = COALESCE(${normalizedHandle || null}, handle),
+          hometown = COALESCE(${data.hometown?.trim() || null}, hometown),
+          country_of_origin = COALESCE(${data.countryOfOrigin?.trim() || 'Indonesia'}, country_of_origin),
+          image_url = ${data.imageUrl?.trim() || null},
+          updated_at = NOW()
+        WHERE id = ${targetUserId}
+      `
+    } else {
+      await sql`
+        UPDATE "user"
+        SET
+          name = ${data.name.trim()},
+          handle = COALESCE(${normalizedHandle || null}, handle),
+          hometown = COALESCE(${data.hometown?.trim() || null}, hometown),
+          country_of_origin = COALESCE(${data.countryOfOrigin?.trim() || 'Indonesia'}, country_of_origin),
+          updated_at = NOW()
+        WHERE id = ${targetUserId}
+      `
+    }
+
+    return { success: true }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Gagal memperbarui profil'
+    return { success: false, error: message }
+  }
+}
+
+/**
+ * Server action to update user profile avatar/photo in Neon Postgres.
+ */
+export async function updateUserAvatarAction(data: {
+  userId?: string
+  imageUrl: string
+}): Promise<{ success: boolean; error?: string }> {
+  const connectionString = process.env.DATABASE_URL?.trim()
+  if (!connectionString) {
+    return { success: false, error: 'Database belum terkonfigurasi' }
+  }
+
+  try {
+    let targetUserId = data.userId
+    const sql = neon(connectionString)
+
+    if (!targetUserId) {
+      const recentUsers = await sql`SELECT id FROM "user" ORDER BY created_at DESC LIMIT 1`
+      if (recentUsers.length > 0) {
+        targetUserId = recentUsers[0].id
+      }
+    }
+
+    if (!targetUserId) {
+      return { success: false, error: 'Sesi pengguna tidak ditemukan' }
+    }
+
+    const cleanedUrl = data.imageUrl?.trim() || null
     await sql`
       UPDATE "user"
-      SET
-        name = ${data.name.trim()},
-        handle = COALESCE(${normalizedHandle || null}, handle),
-        hometown = COALESCE(${data.hometown?.trim() || null}, hometown),
-        country_of_origin = COALESCE(${data.countryOfOrigin?.trim() || 'Indonesia'}, country_of_origin),
-        updated_at = NOW()
+      SET image_url = ${cleanedUrl},
+          updated_at = NOW()
       WHERE id = ${targetUserId}
     `
 
     return { success: true }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memperbarui profil'
+    console.error('updateUserAvatarAction error:', err)
+    const message = err instanceof Error ? err.message : 'Gagal memperbarui foto profil'
     return { success: false, error: message }
   }
 }
