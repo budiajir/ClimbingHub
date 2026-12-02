@@ -1154,7 +1154,13 @@ export default function CragDetailPage() {
                     </div>
                     <p className="text-xs opacity-75 font-light line-clamp-2 leading-relaxed">{p.description}</p>
                     <div className="pt-2 border-t border-black/5 dark:border-white/10 flex items-center justify-between text-[11px]">
-                      <span className="opacity-70">Height: <b>{p.height || "4m"}</b> · Holds: <b>{p.holdsCount || 12}</b></span>
+                      <span className="opacity-70">
+                        {p.discipline === "sport"
+                          ? <>Wall: <b>{p.pitchLength || p.height || "20m"}</b> · <b>{p.boltCount || p.anchorCount || 8}</b> Bolts</>
+                          : p.discipline === "multipitch"
+                          ? <><b>{p.totalPitches || p.pitchBreakdown?.length || 3} Pitches</b> · <b>{p.totalHeight || p.height || "120m"}</b></>
+                          : <>Height: <b>{p.height || p.totalHeight || "4m"}</b> · Holds: <b>{p.holdsCount ?? (p.markers?.length || "-")}</b></>}
+                      </span>
                       <span className="font-bold text-[#FF6B00]">View Topo &rarr;</span>
                     </div>
                   </div>
@@ -1188,7 +1194,12 @@ export default function CragDetailPage() {
                         </span>
                       </div>
                       <div className="text-[11px] opacity-65 font-light truncate mt-0.5">
-                        {p.sectorName || "Crag"} · {p.height || "4m"} · {p.holdsCount || 12} holds
+                        {p.sectorName || "Crag"} ·{" "}
+                        {p.discipline === "sport"
+                          ? `${p.pitchLength || p.height || "20m"} · ${p.boltCount || p.anchorCount || 8} bolts`
+                          : p.discipline === "multipitch"
+                          ? `${p.totalPitches || p.pitchBreakdown?.length || 3} pitches · ${p.totalHeight || p.height || "120m"}`
+                          : `${p.height || p.totalHeight || "4m"} · ${p.holdsCount ?? (p.markers?.length || 0)} holds`}
                       </div>
                     </div>
                   </div>
@@ -1239,7 +1250,13 @@ export default function CragDetailPage() {
                   <div className="p-3 space-y-2">
                     <p className="text-xs opacity-75 font-light line-clamp-2 leading-relaxed">{p.description}</p>
                     <div className="pt-2.5 border-t border-black/5 dark:border-white/10 flex items-center justify-between text-[11px]">
-                      <span className="opacity-70">Height: <b>{p.height || "4m"}</b> · Holds: <b>{p.holdsCount || 12}</b></span>
+                      <span className="opacity-70">
+                        {p.discipline === "sport"
+                          ? <>Wall: <b>{p.pitchLength || p.height || "20m"}</b> · <b>{p.boltCount || p.anchorCount || 8}</b> Bolts</>
+                          : p.discipline === "multipitch"
+                          ? <><b>{p.totalPitches || p.pitchBreakdown?.length || 3} Pitches</b> · <b>{p.totalHeight || p.height || "120m"}</b></>
+                          : <>Height: <b>{p.height || p.totalHeight || "4m"}</b> · Holds: <b>{p.holdsCount ?? (p.markers?.length || "-")}</b></>}
+                      </span>
                       <span className="font-bold text-[#FF6B00] flex items-center gap-0.5">
                         View Topo &rarr;
                       </span>

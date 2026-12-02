@@ -272,18 +272,16 @@ export default function ProblemSheet({ problem, region, onLogAscent, onSetNewRou
   // Topo marker style helper
   const markerColors: Record<string, { bg: string; text: string; label: string }> = {
     S: { bg: '#CCFF00', text: '#12161A', label: 'Start' },
-    B: { bg: '#94A3B8', text: '#0F172A', label: isBoulder ? 'Hold' : 'Bolt' },
-    H: { bg: '#06B6D4', text: '#12161A', label: isBoulder ? 'Hold' : 'Hanger' },
+    B: isBoulder
+      ? { bg: '#06B6D4', text: '#12161A', label: 'Hand Hold' }
+      : { bg: '#94A3B8', text: '#0F172A', label: 'Bolt' },
+    H: { bg: '#06B6D4', text: '#12161A', label: isBoulder ? 'Hand Hold' : 'Hanger' },
     Z: { bg: '#FE7733', text: '#FFFFFF', label: 'Crux' },
     P: { bg: '#A855F7', text: '#FFFFFF', label: 'Pitch' },
     T: { bg: '#EF4444', text: '#FFFFFF', label: isBoulder ? 'Top Out' : isMultiPitch ? 'Summit' : 'Top' },
   }
 
-  const markers = problem.markers || [
-    { id: 'm-1', type: 'S' as const, x: 25, y: 82, label: 'Start' },
-    { id: 'm-2', type: 'Z' as const, x: 42, y: 52, label: 'Crux' },
-    { id: 'm-3', type: 'T' as const, x: 60, y: 18, label: 'Top' },
-  ]
+  const markers = problem.markers ?? []
 
   return (
     <motion.div
@@ -651,38 +649,43 @@ export default function ProblemSheet({ problem, region, onLogAscent, onSetNewRou
               exit={{ opacity: 0, y: -8 }}
               className="space-y-4"
             >
-              {/* Grade Equivalence Chart */}
+              {/* Grade Conversion Chart — tailored per discipline */}
               <div className={`p-3.5 rounded-2xl border ${isSandstone ? 'bg-white border-[#1a1815]/10' : 'bg-crag border-white/5'}`}>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider opacity-70">
-                    Grade Equivalence Chart
+                    {isSport || isMultiPitch ? 'Rope Grade Conversion' : 'Boulder Grade Conversion'}
                   </span>
                   <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#FF6B00]/15 text-[#FF6B00]">
                     {gradeEq.levelLabel}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                  <div className={`p-2 rounded-xl border ${isSandstone ? 'bg-black/5 border-[#1a1815]/10' : 'bg-granite border-white/5'}`}>
-                    <div className="text-[9px] uppercase font-bold opacity-60">Boulder (V-Scale)</div>
-                    <div className="text-xs font-mono font-bold mt-0.5">{gradeEq.vScale}</div>
+                {isSport || isMultiPitch ? (
+                  <div className="grid grid-cols-2 gap-2 text-center">
+                    <div className={`p-2 rounded-xl border ${isSandstone ? 'bg-black/5 border-[#1a1815]/10' : 'bg-granite border-white/5'}`}>
+                      <div className="text-[9px] uppercase font-bold opacity-60">YDS (US Rope)</div>
+                      <div className="text-xs font-mono font-bold mt-0.5">{gradeEq.yds}</div>
+                    </div>
+                    <div className={`p-2 rounded-xl border ${isSandstone ? 'bg-black/5 border-[#1a1815]/10' : 'bg-granite border-white/5'}`}>
+                      <div className="text-[9px] uppercase font-bold opacity-60">French Sport</div>
+                      <div className="text-xs font-mono font-bold mt-0.5">{gradeEq.french}</div>
+                    </div>
                   </div>
-                  <div className={`p-2 rounded-xl border ${isSandstone ? 'bg-black/5 border-[#1a1815]/10' : 'bg-granite border-white/5'}`}>
-                    <div className="text-[9px] uppercase font-bold opacity-60">Fontainebleau</div>
-                    <div className="text-xs font-mono font-bold mt-0.5">{gradeEq.font}</div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 text-center">
+                    <div className={`p-2 rounded-xl border ${isSandstone ? 'bg-black/5 border-[#1a1815]/10' : 'bg-granite border-white/5'}`}>
+                      <div className="text-[9px] uppercase font-bold opacity-60">V-Scale (Hueco)</div>
+                      <div className="text-xs font-mono font-bold mt-0.5">{gradeEq.vScale}</div>
+                    </div>
+                    <div className={`p-2 rounded-xl border ${isSandstone ? 'bg-black/5 border-[#1a1815]/10' : 'bg-granite border-white/5'}`}>
+                      <div className="text-[9px] uppercase font-bold opacity-60">Fontainebleau</div>
+                      <div className="text-xs font-mono font-bold mt-0.5">{gradeEq.font}</div>
+                    </div>
                   </div>
-                  <div className={`p-2 rounded-xl border ${isSandstone ? 'bg-black/5 border-[#1a1815]/10' : 'bg-granite border-white/5'}`}>
-                    <div className="text-[9px] uppercase font-bold opacity-60">YDS (Rope)</div>
-                    <div className="text-xs font-mono font-bold mt-0.5">{gradeEq.yds}</div>
-                  </div>
-                  <div className={`p-2 rounded-xl border ${isSandstone ? 'bg-black/5 border-[#1a1815]/10' : 'bg-granite border-white/5'}`}>
-                    <div className="text-[9px] uppercase font-bold opacity-60">French Sport</div>
-                    <div className="text-xs font-mono font-bold mt-0.5">{gradeEq.french}</div>
-                  </div>
-                </div>
+                )}
               </div>
 
               {/* Year Set & Updated Bolts Record */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className={`grid grid-cols-1 ${isBoulder ? '' : 'sm:grid-cols-2'} gap-3`}>
                 <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white border-[#1a1815]/10' : 'bg-crag border-white/5'}`}>
                   <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1">
                     <Calendar size={12} />
@@ -691,16 +694,18 @@ export default function ProblemSheet({ problem, region, onLogAscent, onSetNewRou
                   <div className="text-base font-black font-mono">{yearSetDisplay}</div>
                   <p className="text-[11px] opacity-70 mt-0.5">FA: {problem.fa}</p>
                 </div>
-                <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white border-[#1a1815]/10' : 'bg-crag border-white/5'}`}>
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1">
-                    <Wrench size={12} />
-                    <span>Year of Updated Bolts</span>
+                {!isBoulder && (
+                  <div className={`p-3 rounded-2xl border ${isSandstone ? 'bg-white border-[#1a1815]/10' : 'bg-crag border-white/5'}`}>
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1">
+                      <Wrench size={12} />
+                      <span>Year of Updated Bolts</span>
+                    </div>
+                    <div className={`text-base font-black font-mono ${boltInfo.isBolted ? 'text-emerald-500' : 'opacity-80'}`}>
+                      {boltInfo.year}
+                    </div>
+                    <p className="text-[11px] opacity-75 mt-0.5 leading-snug">{boltInfo.notes}</p>
                   </div>
-                  <div className={`text-base font-black font-mono ${boltInfo.isBolted ? 'text-emerald-500' : 'opacity-80'}`}>
-                    {boltInfo.year}
-                  </div>
-                  <p className="text-[11px] opacity-75 mt-0.5 leading-snug">{boltInfo.notes}</p>
-                </div>
+                )}
               </div>
 
               {/* Descending Details */}
@@ -802,21 +807,82 @@ export default function ProblemSheet({ problem, region, onLogAscent, onSetNewRou
                 </div>
               </div>
 
-              {/* Anchor / Protection Details */}
+              {/* Multi-Pitch Breakdown Table */}
+              {isMultiPitch && problem.pitchBreakdown && problem.pitchBreakdown.length > 0 && (
+                <div className={`p-3.5 rounded-2xl border space-y-2 ${isSandstone ? 'bg-white border-[#1a1815]/10' : 'bg-crag border-white/5'}`}>
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
+                    <Layers size={14} className="text-[#FF6B00]" />
+                    <span>Pitch-by-Pitch Breakdown ({problem.pitchBreakdown.length} Pitches)</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {problem.pitchBreakdown.map((p) => (
+                      <div
+                        key={p.pitchNumber}
+                        className={`flex items-start justify-between gap-2 p-2 rounded-xl border text-xs ${
+                          isSandstone ? 'bg-black/5 border-[#1a1815]/10' : 'bg-granite border-white/5'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2">
+                          <span className="px-1.5 py-0.5 rounded bg-[#FF6B00]/20 text-[#FF6B00] font-mono font-bold text-[10px] shrink-0">
+                            P{p.pitchNumber}
+                          </span>
+                          <span className="opacity-85 leading-snug">{p.description}</span>
+                        </div>
+                        <div className="font-mono text-[10px] font-bold shrink-0 text-right">
+                          <div>{p.grade}</div>
+                          <div className="opacity-65 font-normal">{p.length}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Discipline-Specific Protection / Landing / Anchors */}
               <div className={`p-3.5 rounded-2xl border ${isSandstone ? 'bg-white border-[#1a1815]/10' : 'bg-crag border-white/5'}`}>
                 <div className="flex items-center gap-2 mb-1.5">
                   <Anchor size={15} className={isSandstone ? 'text-[#1a1815]' : 'text-lime'} />
                   <span className={`text-xs font-bold uppercase tracking-wider ${isSandstone ? 'text-[#1a1815]' : 'text-chalk'}`}>
-                    Anchors &amp; Protection
+                    {isBoulder
+                      ? 'Landing Zone & Crashpad'
+                      : isMultiPitch
+                      ? 'Belay Anchors & Descent'
+                      : isSport
+                      ? 'Bolts, Anchor & Rope Protection'
+                      : 'Protection Gear & Anchors'}
                   </span>
                 </div>
-                {isLeadOrTrad ? (
+                {isSport ? (
                   <div className="space-y-1.5 text-xs">
                     <p className={isSandstone ? 'text-[#1a1815]/85' : 'text-chalk/85'}>
                       <span className="font-bold">Bolts / Hangers:</span> {anchorCountDisplay} stainless expansion bolt protection points.
                     </p>
                     <p className={isSandstone ? 'text-[#1a1815]/85' : 'text-chalk/85'}>
                       <span className="font-bold">Top Anchor Type:</span> {anchorTypeDisplay}.
+                    </p>
+                    <p className={isSandstone ? 'text-[#1a1815]/85' : 'text-chalk/85'}>
+                      <span className="font-bold">Rope Recommendation:</span> 60m – 70m Single Dynamic Rope + {Number(anchorCountDisplay || 8) + 2} Quickdraws.
+                    </p>
+                  </div>
+                ) : isMultiPitch ? (
+                  <div className="space-y-1.5 text-xs">
+                    <p className={isSandstone ? 'text-[#1a1815]/85' : 'text-chalk/85'}>
+                      <span className="font-bold">Total Pitches / Height:</span> {problem.totalPitches || problem.pitchBreakdown?.length || 3} Pitches · {problem.totalHeight || heightDisplay}.
+                    </p>
+                    <p className={isSandstone ? 'text-[#1a1815]/85' : 'text-chalk/85'}>
+                      <span className="font-bold">Belay Station Anchor:</span> {anchorTypeDisplay}.
+                    </p>
+                    <p className={isSandstone ? 'text-[#1a1815]/85' : 'text-chalk/85'}>
+                      <span className="font-bold">Descent / Rappel:</span> {problem.descentInfo || descendingInfo.description}
+                    </p>
+                  </div>
+                ) : isLeadOrTrad ? (
+                  <div className="space-y-1.5 text-xs">
+                    <p className={isSandstone ? 'text-[#1a1815]/85' : 'text-chalk/85'}>
+                      <span className="font-bold">Protection Gear:</span> Standard Trad Rack (Cams #0.3–#3, Nuts &amp; Alpine Draws).
+                    </p>
+                    <p className={isSandstone ? 'text-[#1a1815]/85' : 'text-chalk/85'}>
+                      <span className="font-bold">Anchor Type:</span> {anchorTypeDisplay}.
                     </p>
                   </div>
                 ) : (
@@ -928,7 +994,8 @@ export default function ProblemSheet({ problem, region, onLogAscent, onSetNewRou
 
                 {/* Topo Markers Overlay */}
                 {showTopo && markers.map((m, idx) => {
-                  const mStyle = markerColors[m.type] || markerColors.B
+                  const normType = isBoulder && m.type === 'B' ? 'H' : m.type
+                  const mStyle = markerColors[normType] || markerColors.H
                   return (
                     <div
                       key={m.id || idx}
@@ -939,7 +1006,7 @@ export default function ProblemSheet({ problem, region, onLogAscent, onSetNewRou
                         className="w-6 h-6 rounded-full font-mono font-bold text-[10px] flex items-center justify-center border-2 border-white shadow-lg"
                         style={{ backgroundColor: mStyle.bg, color: mStyle.text }}
                       >
-                        {m.type}
+                        {normType}
                       </div>
                       <span className="absolute -bottom-5 bg-black/80 text-white text-[9px] px-1.5 py-0.5 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                         {m.label || mStyle.label} ({m.x}%, {m.y}%)
@@ -950,10 +1017,10 @@ export default function ProblemSheet({ problem, region, onLogAscent, onSetNewRou
 
                 <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-lg text-[10px] text-white flex items-center gap-2">
                   <span>S = Start</span>
-                  {category === 'boulder' && <span>Z = Crux</span>}
-                  {isLeadOrTrad && <span>H = Hanger</span>}
-                  {category === 'trad' && <span>P = Pitch</span>}
-                  <span>T = Top</span>
+                  {isBoulder && <span>H = Hold · Z = Crux</span>}
+                  {isLeadOrTrad && <span>B = Bolt / Hanger</span>}
+                  {isMultiPitch && <span>P = Pitch</span>}
+                  <span>T = {isBoulder ? 'Top Out' : 'Top'}</span>
                 </div>
               </div>
 
@@ -973,29 +1040,33 @@ export default function ProblemSheet({ problem, region, onLogAscent, onSetNewRou
                 <div className={`font-bold uppercase tracking-wider text-[11px] mb-1 ${
                   isSandstone ? 'text-[#1a1815]' : 'text-chalk'
                 }`}>
-                  Topo Markers Sequence
+                  Topo Markers Sequence ({markers.length} Points)
                 </div>
-                {markers.map((m, idx) => (
-                  <div key={m.id || idx} className="flex items-center justify-between py-0.5 border-b border-current/10 last:border-0">
-                    <span className="flex items-center gap-2">
-                      <span
-                        className="w-4 h-4 rounded-full text-[9px] font-mono font-bold flex items-center justify-center"
-                        style={{
-                          backgroundColor: (markerColors[m.type] || markerColors.B).bg,
-                          color: (markerColors[m.type] || markerColors.B).text,
-                        }}
-                      >
-                        {m.type}
+                {markers.map((m, idx) => {
+                  const normType = isBoulder && m.type === 'B' ? 'H' : m.type
+                  const mStyle = markerColors[normType] || markerColors.H
+                  return (
+                    <div key={m.id || idx} className="flex items-center justify-between py-0.5 border-b border-current/10 last:border-0">
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="w-4 h-4 rounded-full text-[9px] font-mono font-bold flex items-center justify-center"
+                          style={{
+                            backgroundColor: mStyle.bg,
+                            color: mStyle.text,
+                          }}
+                        >
+                          {normType}
+                        </span>
+                        <span className={isSandstone ? 'text-[#1a1815]' : 'text-chalk'}>
+                          {m.label || mStyle.label}
+                        </span>
                       </span>
-                      <span className={isSandstone ? 'text-[#1a1815]' : 'text-chalk'}>
-                        {m.label || (markerColors[m.type] || markerColors.B).label}
+                      <span className={`font-mono text-[10px] ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
+                        Coord: {m.x}%, {m.y}%
                       </span>
-                    </span>
-                    <span className={`font-mono text-[10px] ${isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'}`}>
-                      Coord: {m.x}%, {m.y}%
-                    </span>
-                  </div>
-                ))}
+                    </div>
+                  )
+                })}
               </div>
             </motion.div>
           )}

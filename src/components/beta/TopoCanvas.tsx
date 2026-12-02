@@ -73,8 +73,8 @@ interface TopoCanvasProps {
 const markerStyle: Record<string, { bg: string; text: string; glow: string; label: string }> = {
   S: { bg: '#CCFF00', text: '#12161A', glow: 'rgba(204,255,0,0.6)', label: 'START' },
   B: { bg: '#94A3B8', text: '#0F172A', glow: 'rgba(148,163,184,0.6)', label: 'HANGER' },
-  H: { bg: '#94A3B8', text: '#0F172A', glow: 'rgba(148,163,184,0.6)', label: 'HANGER' },
-  Z: { bg: '#06B6D4', text: '#12161A', glow: 'rgba(6,182,212,0.6)', label: 'CRUX' },
+  H: { bg: '#06B6D4', text: '#12161A', glow: 'rgba(6,182,212,0.6)', label: 'HAND HOLD' },
+  Z: { bg: '#FE7733', text: '#FFFFFF', glow: 'rgba(254,119,51,0.6)', label: 'CRUX' },
   P: { bg: '#FF6B00', text: '#FFFFFF', glow: 'rgba(255,107,0,0.6)', label: 'PITCH' },
   T: { bg: '#EF4444', text: '#FFFFFF', glow: 'rgba(239,68,68,0.6)', label: 'TOP' },
 }
@@ -102,14 +102,28 @@ function TopoMarkerPin({
   totalMarkers: number
   isLeadRoute?: boolean
 }) {
-  const isHanger = marker.type === 'B' || marker.type === 'H' || ((isLeadRoute || isMultiPitch) && marker.type !== 'S' && marker.type !== 'T' && marker.type !== 'P')
-  const style = isHanger ? markerStyle.H : (markerStyle[marker.type] || markerStyle.B)
+  const isRopedRoute = Boolean(isLeadRoute || isMultiPitch)
+  const isHanger =
+    isRopedRoute &&
+    (marker.type === 'B' ||
+      marker.type === 'H' ||
+      (marker.type !== 'S' && marker.type !== 'T' && marker.type !== 'P' && marker.type !== 'Z'))
+
+  const boulderHoldStyle = { bg: '#06B6D4', text: '#12161A', glow: 'rgba(6,182,212,0.6)', label: 'HAND HOLD' }
+  const style = isHanger
+    ? markerStyle.B
+    : !isRopedRoute && (marker.type === 'B' || marker.type === 'H')
+    ? boulderHoldStyle
+    : markerStyle[marker.type] || boulderHoldStyle
+
   const displayLabel =
     marker.label ||
     (isMultiPitch && marker.type === 'P'
       ? `P${index}`
       : isMultiPitch && marker.type === 'T'
       ? 'TOP'
+      : !isRopedRoute && marker.type === 'B'
+      ? `H${index}`
       : marker.type)
 
   const tooltipLabel = isMultiPitch
@@ -117,6 +131,8 @@ function TopoMarkerPin({
       ? 'Base / Start P1'
       : marker.type === 'T'
       ? `Summit / Top Out (P${totalMarkers - 1})`
+      : isHanger
+      ? `Bolt Hanger #${index}`
       : `Belay Station ${displayLabel} (Anchor)`
     : isHanger
     ? `Bolt Hanger #${index} (Quickdraw Clip)`
@@ -922,7 +938,7 @@ export default function TopoCanvas({
           </div>
         </div>
 
-        {/* Grade Equivalence Conversion Table (Static V-Scale / Font / YDS / French) */}
+        {/* Grade Conversion Table — tailored per discipline */}
         <div
           className={`p-3 rounded-xl border ${
             isSandstone
@@ -936,30 +952,35 @@ export default function TopoCanvas({
                 isSandstone ? 'text-[#1a1815]/60' : 'text-slate-ash'
               }`}
             >
-              Grade Equivalence Chart
+              {isSport || isMultiPitch ? 'Rope Grade Conversion' : 'Boulder Grade Conversion'}
             </span>
             <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#FF6B00]/15 text-[#FF6B00] border border-[#FF6B00]/30">
               {gradeEq.levelLabel}
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-            <div className={`p-2 rounded-lg border ${isSandstone ? 'bg-white/60 border-[#1a1815]/10' : 'bg-crag/70 border-white/5'}`}>
-              <div className="text-[9px] uppercase font-bold opacity-60">Boulder (V-Scale)</div>
-              <div className="text-xs sm:text-sm font-mono font-bold mt-0.5">{gradeEq.vScale}</div>
+          {isSport || isMultiPitch ? (
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className={`p-2 rounded-lg border ${isSandstone ? 'bg-white/60 border-[#1a1815]/10' : 'bg-crag/70 border-white/5'}`}>
+                <div className="text-[9px] uppercase font-bold opacity-60">YDS (US Rope)</div>
+                <div className="text-xs sm:text-sm font-mono font-bold mt-0.5">{gradeEq.yds}</div>
+              </div>
+              <div className={`p-2 rounded-lg border ${isSandstone ? 'bg-white/60 border-[#1a1815]/10' : 'bg-crag/70 border-white/5'}`}>
+                <div className="text-[9px] uppercase font-bold opacity-60">French Sport</div>
+                <div className="text-xs sm:text-sm font-mono font-bold mt-0.5">{gradeEq.french}</div>
+              </div>
             </div>
-            <div className={`p-2 rounded-lg border ${isSandstone ? 'bg-white/60 border-[#1a1815]/10' : 'bg-crag/70 border-white/5'}`}>
-              <div className="text-[9px] uppercase font-bold opacity-60">Fontainebleau</div>
-              <div className="text-xs sm:text-sm font-mono font-bold mt-0.5">{gradeEq.font}</div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className={`p-2 rounded-lg border ${isSandstone ? 'bg-white/60 border-[#1a1815]/10' : 'bg-crag/70 border-white/5'}`}>
+                <div className="text-[9px] uppercase font-bold opacity-60">V-Scale (Hueco)</div>
+                <div className="text-xs sm:text-sm font-mono font-bold mt-0.5">{gradeEq.vScale}</div>
+              </div>
+              <div className={`p-2 rounded-lg border ${isSandstone ? 'bg-white/60 border-[#1a1815]/10' : 'bg-crag/70 border-white/5'}`}>
+                <div className="text-[9px] uppercase font-bold opacity-60">Fontainebleau</div>
+                <div className="text-xs sm:text-sm font-mono font-bold mt-0.5">{gradeEq.font}</div>
+              </div>
             </div>
-            <div className={`p-2 rounded-lg border ${isSandstone ? 'bg-white/60 border-[#1a1815]/10' : 'bg-crag/70 border-white/5'}`}>
-              <div className="text-[9px] uppercase font-bold opacity-60">YDS (Rope)</div>
-              <div className="text-xs sm:text-sm font-mono font-bold mt-0.5">{gradeEq.yds}</div>
-            </div>
-            <div className={`p-2 rounded-lg border ${isSandstone ? 'bg-white/60 border-[#1a1815]/10' : 'bg-crag/70 border-white/5'}`}>
-              <div className="text-[9px] uppercase font-bold opacity-60">French Sport</div>
-              <div className="text-xs sm:text-sm font-mono font-bold mt-0.5">{gradeEq.french}</div>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Topo Pin Legend Row */}
@@ -1006,18 +1027,32 @@ export default function TopoCanvas({
             )}
 
             {!isSport && !isMultiPitch && (
-              <div className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-cyan-climb text-granite flex items-center justify-center font-bold text-[9px]">
-                  Z
-                </span>
-                <span
-                  className={`text-[11px] ${
-                    isSandstone ? 'text-[#1a1815]' : 'text-chalk'
-                  }`}
-                >
-                  Crux / Zone
-                </span>
-              </div>
+              <>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-4 h-4 rounded-full bg-cyan-climb text-granite flex items-center justify-center font-bold text-[9px]">
+                    H
+                  </span>
+                  <span
+                    className={`text-[11px] ${
+                      isSandstone ? 'text-[#1a1815]' : 'text-chalk'
+                    }`}
+                  >
+                    Hand Hold
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-4 h-4 rounded-full bg-[#FE7733] text-white flex items-center justify-center font-bold text-[9px]">
+                    Z
+                  </span>
+                  <span
+                    className={`text-[11px] ${
+                      isSandstone ? 'text-[#1a1815]' : 'text-chalk'
+                    }`}
+                  >
+                    Crux / Zone
+                  </span>
+                </div>
+              </>
             )}
 
             {isMultiPitch && (
@@ -1299,18 +1334,71 @@ export default function TopoCanvas({
           </div>
         </div>
 
-        {/* Anchor & Protection */}
+        {/* Multi-Pitch Breakdown Table */}
+        {isMultiPitch && problem.pitchBreakdown && problem.pitchBreakdown.length > 0 && (
+          <div className={`p-3.5 rounded-xl border space-y-2 ${
+            isSandstone ? 'bg-[#1a1815]/5 border-[#1a1815]/10' : 'bg-granite/70 border-white/5'
+          }`}>
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
+              <Layers size={14} className="text-[#FF6B00]" />
+              <span>Pitch-by-Pitch Breakdown ({problem.pitchBreakdown.length} Pitches)</span>
+            </div>
+            <div className="space-y-1.5">
+              {problem.pitchBreakdown.map((p) => (
+                <div
+                  key={p.pitchNumber}
+                  className={`flex items-start justify-between gap-3 p-2.5 rounded-lg border text-xs ${
+                    isSandstone ? 'bg-white/70 border-[#1a1815]/10' : 'bg-crag/70 border-white/5'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span className="px-2 py-0.5 rounded bg-[#FF6B00]/20 text-[#FF6B00] font-mono font-bold text-[11px] shrink-0">
+                      P{p.pitchNumber}
+                    </span>
+                    <span className="leading-snug opacity-90">{p.description}</span>
+                  </div>
+                  <div className="font-mono text-[11px] font-bold shrink-0 text-right">
+                    <div>{p.grade}</div>
+                    <div className="opacity-65 font-normal">{p.length}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Discipline-Specific Protection / Landing / Anchors */}
         <div className={`p-3.5 rounded-xl border ${
           isSandstone ? 'bg-[#1a1815]/5 border-[#1a1815]/10' : 'bg-granite/70 border-white/5'
         }`}>
           <div className="flex items-center gap-1.5 mb-1.5 text-xs font-bold uppercase tracking-wider">
             <Anchor size={14} className={isSandstone ? 'text-[#1a1815]' : 'text-lime'} />
-            <span>Anchors & Protection</span>
+            <span>
+              {isBoulder
+                ? 'Landing Zone & Crashpad'
+                : isMultiPitch
+                ? 'Belay Anchors & Descent Strategy'
+                : isSport
+                ? 'Bolts, Anchor & Rope Protection'
+                : 'Protection Gear & Anchors'}
+            </span>
           </div>
-          {isLeadOrTrad ? (
+          {isSport ? (
             <div className="space-y-1 text-xs">
               <p><span className="font-bold">Protection Bolts:</span> {anchorCountDisplay} stainless expansion bolt protection points.</p>
               <p><span className="font-bold">Top Anchor Type:</span> {anchorTypeDisplay}.</p>
+              <p><span className="font-bold">Rope Recommendation:</span> 60m – 70m Single Dynamic Rope + {Number(anchorCountDisplay || 8) + 2} Quickdraws.</p>
+            </div>
+          ) : isMultiPitch ? (
+            <div className="space-y-1 text-xs">
+              <p><span className="font-bold">Total Pitches / Height:</span> {problem.totalPitches || problem.pitchBreakdown?.length || 3} Pitches · {problem.totalHeight || heightDisplay}.</p>
+              <p><span className="font-bold">Belay Station Anchor:</span> {anchorTypeDisplay}.</p>
+              <p><span className="font-bold">Descent / Rappel:</span> {problem.descentInfo || descendingInfo.description}</p>
+            </div>
+          ) : isLeadOrTrad ? (
+            <div className="space-y-1 text-xs">
+              <p><span className="font-bold">Protection Gear:</span> Standard Trad Rack (Cams #0.3–#3, Nuts & Alpine Draws).</p>
+              <p><span className="font-bold">Anchor Type:</span> {anchorTypeDisplay}.</p>
             </div>
           ) : (
             <div className="space-y-1 text-xs">
@@ -1376,7 +1464,9 @@ export default function TopoCanvas({
 
         <div className="space-y-2">
           {problem.markers.map((m, idx) => {
-            const mStyle = markerStyle[m.type] || markerStyle.B
+            const isRoped = isSport || isMultiPitch
+            const normalizedType = !isRoped && m.type === 'B' ? 'H' : m.type
+            const mStyle = markerStyle[normalizedType] || markerStyle.H
             return (
               <div
                 key={m.id || idx}
@@ -1389,7 +1479,7 @@ export default function TopoCanvas({
                     className="w-5 h-5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center flex-shrink-0 shadow-sm"
                     style={{ backgroundColor: mStyle.bg, color: mStyle.text }}
                   >
-                    {m.type}
+                    {normalizedType}
                   </span>
                   <span className="font-medium text-xs">
                     {m.label || mStyle.label}
@@ -1419,11 +1509,11 @@ export default function TopoCanvas({
         <div className="flex items-center gap-2 pb-2.5 border-b border-current/10">
           <Wrench size={16} className={isSandstone ? 'text-[#1a1815]' : 'text-[#FF6B00]'} />
           <h3 className="font-bold text-sm uppercase tracking-wider">
-            Route Set History &amp; Updated Bolts
+            {isBoulder ? 'Route Set History & First Ascent' : 'Route Set History & Updated Bolts'}
           </h3>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className={`grid grid-cols-1 ${isBoulder ? '' : 'sm:grid-cols-2'} gap-3`}>
           <div
             className={`p-3 rounded-xl border ${
               isSandstone ? 'bg-[#1a1815]/5 border-[#1a1815]/10' : 'bg-granite/70 border-white/5'
@@ -1439,20 +1529,22 @@ export default function TopoCanvas({
             </p>
           </div>
 
-          <div
-            className={`p-3 rounded-xl border ${
-              isSandstone ? 'bg-[#1a1815]/5 border-[#1a1815]/10' : 'bg-granite/70 border-white/5'
-            }`}
-          >
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1">
-              <Wrench size={12} />
-              <span>Year of Updated Bolts</span>
+          {!isBoulder && (
+            <div
+              className={`p-3 rounded-xl border ${
+                isSandstone ? 'bg-[#1a1815]/5 border-[#1a1815]/10' : 'bg-granite/70 border-white/5'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1">
+                <Wrench size={12} />
+                <span>Year of Updated Bolts</span>
+              </div>
+              <div className={`text-lg font-black font-mono ${boltInfo.isBolted ? 'text-emerald-400' : 'opacity-80'}`}>
+                {boltInfo.year}
+              </div>
+              <p className="text-[11px] opacity-80 mt-0.5 leading-relaxed">{boltInfo.notes}</p>
             </div>
-            <div className={`text-lg font-black font-mono ${boltInfo.isBolted ? 'text-emerald-400' : 'opacity-80'}`}>
-              {boltInfo.year}
-            </div>
-            <p className="text-[11px] opacity-80 mt-0.5 leading-relaxed">{boltInfo.notes}</p>
-          </div>
+          )}
         </div>
       </div>
 

@@ -146,9 +146,11 @@ export default function AddRouteModal({
   // Boulder specific
   const [vGrade, setVGrade] = useState('V5')
   const [boulderFont, setBoulderFont] = useState('6C')
+  const [boulderHeight, setBoulderHeight] = useState('4.0m')
   const [padRecommendation, setPadRecommendation] = useState('2 Crashpads + 1 Spotter')
   const [landingQuality, setLandingQuality] = useState('Flat sandy base')
   const [startType, setStartType] = useState<'Sit Start (SS)' | 'Stand Start'>('Sit Start (SS)')
+  const [holdDetails, setHoldDetails] = useState('')
 
   // PHOTO & TOPO DRAWING STATE
   const [photoSource, setPhotoSource] = useState<'sector' | 'upload' | 'url'>('sector')
@@ -434,10 +436,12 @@ export default function AddRouteModal({
       discipline,
       grade: discipline === 'bouldering' ? vGrade : grade,
       fontGrade: discipline === 'bouldering' ? boulderFont : fontGrade,
-      setter: 'Chief Route Curator (Owner)',
+      setter: user?.name || 'Route Setter',
       fa: fa || 'Rock Climbing Expedition Team',
       faDate: new Date().toISOString().split('T')[0],
-      description: description || 'Official crag route verified by Jalur curators.',
+      description: description.trim() || 'Official crag route verified by Jalur curators.',
+      holdDetails: holdDetails.trim() || undefined,
+      holdsCount: markers.length > 0 ? markers.length : undefined,
       imageUrl: activePhoto,
       accessInfo: accessInfo || (isCreatingNewRegion ? `${newRegionName} Access` : `${currentRegion?.name} Crag Access`),
       localContact: localContact || 'Local Guide / Crag Caretaker',
@@ -460,6 +464,8 @@ export default function AddRouteModal({
         descentInfo,
       }),
       ...(discipline === 'bouldering' && {
+        height: boulderHeight,
+        totalHeight: boulderHeight,
         padRecommendation,
         landingQuality,
         startType,
@@ -911,6 +917,25 @@ export default function AddRouteModal({
                       <option value="Conglomerate">Conglomerate (Rounded cobbles &amp; endurance faces)</option>
                     </select>
                   </div>
+
+                  <div>
+                    <label className="text-[11px] text-slate-ash uppercase tracking-wider font-light block mb-1">
+                      Route Characteristics &amp; Description
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder={
+                        discipline === 'bouldering'
+                          ? 'Contoh: Sit start di undercling kiri, langkah kaki kanan tinggi ke crimp crux, mantle top-out jug.'
+                          : discipline === 'multipitch'
+                          ? 'Contoh: 3 pitch tebing karst vertikal dengan belay ledge nyaman di tiap stasiun.'
+                          : 'Contoh: Tebing sedikit overhang, urutan pocket dan crimp teknis menjelang anchor.'
+                      }
+                      value={description}
+                      onChange={e => setDescription(e.target.value)}
+                      className="w-full bg-granite border border-white/5 rounded-xl px-3 py-2 text-chalk text-xs font-normal focus:outline-none focus:border-lime/40 placeholder:font-light resize-none"
+                    />
+                  </div>
                 </div>
 
                 {/* CONDITIONAL TECHNICAL SPECS */}
@@ -1086,6 +1111,17 @@ export default function AddRouteModal({
                         </div>
                       ))}
                     </div>
+
+                    <div>
+                      <label className="text-[10px] text-purple-200 uppercase block mb-1">Descent / Rappel Info</label>
+                      <input
+                        disabled={!isCuratorOrSetter}
+                        value={descentInfo}
+                        onChange={e => setDescentInfo(e.target.value)}
+                        placeholder="60m double rope rappel via chained anchor stations or walk-off trail"
+                        className="w-full bg-white/5 border border-purple-500/25 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#FF6B00] disabled:opacity-50 disabled:cursor-not-allowed"
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -1111,7 +1147,7 @@ export default function AddRouteModal({
                       </div>
                     )}
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                       <div>
                         <label className="text-[10px] text-purple-200 uppercase block mb-1">V-Grade</label>
                         <input
@@ -1133,6 +1169,16 @@ export default function AddRouteModal({
                         />
                       </div>
                       <div>
+                        <label className="text-[10px] text-purple-200 uppercase block mb-1">Boulder Height (m)</label>
+                        <input
+                          disabled={!isCuratorOrSetter}
+                          value={boulderHeight}
+                          onChange={e => setBoulderHeight(e.target.value)}
+                          placeholder="4.0m"
+                          className="w-full bg-white/5 border border-purple-500/25 rounded-xl px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-[#FF6B00] disabled:opacity-50 disabled:cursor-not-allowed"
+                        />
+                      </div>
+                      <div>
                         <label className="text-[10px] text-purple-200 uppercase block mb-1">Start Type</label>
                         <select
                           disabled={!isCuratorOrSetter}
@@ -1150,10 +1196,31 @@ export default function AddRouteModal({
                           disabled={!isCuratorOrSetter}
                           value={padRecommendation}
                           onChange={e => setPadRecommendation(e.target.value)}
-                          placeholder="2 Crashpads"
+                          placeholder="2 Crashpads + 1 Spotter"
                           className="w-full bg-white/5 border border-purple-500/25 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#FF6B00] disabled:opacity-50 disabled:cursor-not-allowed"
                         />
                       </div>
+                      <div>
+                        <label className="text-[10px] text-purple-200 uppercase block mb-1">Landing Zone</label>
+                        <input
+                          disabled={!isCuratorOrSetter}
+                          value={landingQuality}
+                          onChange={e => setLandingQuality(e.target.value)}
+                          placeholder="Flat sandy base / rocky"
+                          className="w-full bg-white/5 border border-purple-500/25 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#FF6B00] disabled:opacity-50 disabled:cursor-not-allowed"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[10px] text-purple-200 uppercase block mb-1">Hold Typology &amp; Grip Notes (Optional)</label>
+                      <input
+                        disabled={!isCuratorOrSetter}
+                        value={holdDetails}
+                        onChange={e => setHoldDetails(e.target.value)}
+                        placeholder="e.g. Sloper start, right pinch, undercling crux to jug top-out"
+                        className="w-full bg-white/5 border border-purple-500/25 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#FF6B00] disabled:opacity-50 disabled:cursor-not-allowed"
+                      />
                     </div>
                   </div>
                 )}
